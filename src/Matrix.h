@@ -1,11 +1,13 @@
 #pragma once
 
+#include <algorithm>
 #include <vector>
 #include <cmath>
 #include <random>
 #include <cstddef>
 #include <stdexcept>
 #include <type_traits>
+#include <numeric>
 
 template<typename T>
 class Matrix {
@@ -15,7 +17,7 @@ class Matrix {
 		std::vector<T> data_;
 
 	public:
-		Matrix(std::size_t rows, std::size_t cols): rows_(rows), cols_(cols), data_(rows * cols) {}
+		Matrix(std::size_t rows, std::size_t cols, T value=T{}): rows_(rows), cols_(cols), data_(rows * cols, value) {}
 		Matrix(std::size_t rows, std::size_t cols, const std::vector<T>& data): rows_(rows), cols_(cols), data_(data) {
 			if (data.size() != rows * cols) {
 				throw std::invalid_argument("Matrix data size does not match dimensions");
@@ -91,4 +93,129 @@ class Matrix {
 				w = dist(gen);
 			}
 		}
+
+	// Element-wise arithmetic
+	Matrix operator+(const Matrix& other) const {
+			return Matrix(*this) += other;
 	};
+	Matrix operator-(const Matrix& other) const {
+		return Matrix(*this) -= other;
+	};
+	Matrix operator-() const {
+		return Matrix(*this) *= T(-1);
+	};
+
+	// Scalar arithmetic
+	Matrix operator+(T scalar) const {
+		return Matrix(*this) += scalar;
+	}
+
+	Matrix operator-(T scalar) const {
+		return Matrix(*this) -= scalar;
+	}
+
+	Matrix operator*(T scalar) const {
+		return Matrix(*this) *= scalar;
+	}
+
+	Matrix operator/(T scalar) const {
+		return Matrix(*this)/= scalar;
+	}
+
+	// Compound assignment
+	Matrix& operator+=(const Matrix& other) {
+		*this = *this + other;
+		return *this;
+	}
+	Matrix& operator-=(const Matrix& other) {
+		*this = *this - other;
+		return *this;
+	}
+	Matrix& operator+=(T scalar) {
+		for (T& w : data_) {
+			w += scalar;
+		}
+		return *this;
+	}
+	Matrix& operator-=(T scalar) {
+		for (T& w : data_) {
+			w -= scalar;
+		}
+		return *this;
+	}
+	Matrix& operator*=(T scalar) {
+		for (T& w : data_) {
+			w *= scalar;
+		}
+		return *this;
+	}
+	Matrix& operator/=(T scalar) {
+		if (scalar == T(0)) {
+			throw std::invalid_argument("Division by zero");
+		}
+		for (T&w : data_) {
+			w /= scalar;
+		}
+	};
+
+	// Comparison
+	bool operator==(const Matrix& other) const {
+        return rows_ == other.rows_ && cols_ == other.cols_ && data_ == other.data_;
+
+	}
+	bool operator!=(const Matrix& other) const {
+		return !(*this == other);
+	}
+
+	// Matrix operations
+	Matrix matmul(const Matrix& other) const;
+	Matrix hadamard(const Matrix& other) const;
+	Matrix transpose() const;
+
+	// Initialization
+	void fill(T value) {
+		for (auto& element : data_) {
+			element = value;
+		}
+	}
+	void zeros() {
+		this->fill(T{});
+	}
+	void ones() {
+		this->fill(T{1});
+	};
+
+	void random_uniform(T min, T max);
+	void random_normal(T mean, T stddev);
+	void he_initialization();
+
+	// Reduction
+	T sum() const {
+		T sum = T{};
+		for (auto &element: data_) {
+			sum += element;
+		}
+		return sum;
+	}
+
+	T mean() const { return std::accumulate(data_.begin(), data_.end(), T{}) / data_.size(); }
+	T min() const { return std::min_element(data_.begin(), data_.end()); }
+	T max() const { return std::max_element(data_.begin(), data_.end()); }
+	[[nodiscard]] std::size_t argmax() const {
+		T maxVal = std::max_element(data_.begin(), data_.end());
+		return std::distance(data_.begin(), maxVal);
+	}
+	[[nodiscard]] std::size_t argmin() const {
+		T minVal = std::min_element(data_.begin(), data_.end());
+		return std::distance(data_.begin(), minVal);
+	}
+
+	// Transformation
+	void reshape(std::size_t rows, std::size_t cols);
+	void flatten();
+
+	// Utility
+	bool same_shape(const Matrix& other) const {return rows_ == other.rows_ && cols_ == other.cols_;}
+	T* data(){ return data_.data(); };
+	const T* data() const { return data_.data(); };
+};
